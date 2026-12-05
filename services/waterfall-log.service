@@ -1,0 +1,14 @@
+[Unit]
+Description=Waterfall log: ten-minute pictures of the VLF audio
+After=icecast2.service vlf-stream.service
+Wants=icecast2.service
+
+[Service]
+User=timbo
+ExecStart=/usr/local/bin/waterfall-log.sh
+Restart=always
+RestartSec=20
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

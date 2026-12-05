@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GBZ 19.6 kHz | Geimfarinn VLF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060810;
+    --deep: #0b0f1a;
+    --panel: #111827;
+    --line: #1e2d40;
+    --text: #cdd6e0;
+    --dim: #6b7c93;
+    --aurora: #3bffc8;
+    --white: #f0f4f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+  }
+  a { color: var(--aurora); }
+  .page { display: flex; flex-direction: column; min-height: 100vh; }
+  .page > main { flex: 1; width: 100%; }
+  header { text-align: center; padding: 22px 16px 18px; }
+  .logo { display: inline-block; margin-bottom: 12px; }
+  .logo img {
+    width: 110px;
+    max-width: 35vw;
+    height: auto;
+    filter: drop-shadow(0 0 20px rgba(59, 255, 200, .3));
+  }
+  h1 {
+    margin: 0;
+    font-family: Orbitron, system-ui, sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.3rem, 4.5vw, 2.2rem);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--white);
+    text-shadow: 0 2px 40px rgba(0, 0, 0, .9);
+  }
+  .sub {
+    margin: 10px 0 0;
+    font-size: .72rem;
+    font-weight: 300;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: rgba(205, 214, 224, .65);
+  }
+  nav {
+    background: rgba(6, 8, 16, .95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 0 16px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  nav a {
+    color: var(--dim);
+    text-decoration: none;
+    font-size: .74rem;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 14px 13px;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+    white-space: nowrap;
+  }
+  nav a:hover { color: var(--aurora); border-bottom-color: var(--aurora); }
+  @media (max-width: 600px) { nav a { padding: 12px 9px; font-size: .68rem; } header { padding: 16px 12px 14px; } }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
+  button {
+    font: 600 1rem Inter, system-ui, sans-serif;
+    color: var(--bg);
+    background: var(--aurora);
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    cursor: pointer;
+  }
+  button.ghost { color: var(--text); background: transparent; border: 1px solid var(--line); padding: 9px 14px; }
+  button:disabled { opacity: .4; cursor: default; }
+  #status { color: var(--dim); }
+  #status.live { color: var(--aurora); }
+  #status.live::before { content: "\25CF  "; }
+  #status.bad { color: #ff8a7a; }
+  #wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(240px, 48vw, 520px);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000004;
+  }
+  #wrap:fullscreen { height: 100%; border: 0; border-radius: 0; }
+  #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #ov { cursor: crosshair; touch-action: pan-y; }
+  #readout {
+    position: absolute; top: 8px; right: 8px;
+    padding: 4px 8px; border-radius: 6px;
+    background: rgba(5, 7, 13, .78);
+    font-size: .85rem;
+    pointer-events: none;
+  }
+  .opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px 16px;
+    margin: 12px 0 4px;
+  }
+  .opts label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--dim); }
+  select, input[type=range] { width: 100%; accent-color: var(--aurora); }
+  select {
+    padding: 6px;
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .about { max-width: 70ch; margin-top: 18px; line-height: 1.7; font-size: 1.05rem; color: var(--dim); }
+  footer { background: var(--deep); border-top: 1px solid var(--line); padding: 24px 20px; text-align: center; }
+  .footer-links { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-bottom: 10px; }
+  .footer-links a { color: var(--dim); text-decoration: none; font-size: .78rem; transition: color .2s; }
+  .footer-links a:hover { color: var(--aurora); }
+  footer p { margin: 0; font-size: .7rem; color: var(--dim); }
+  @media (max-width: 480px) {
+    .bar { gap: 8px; }
+    button { font-size: .9rem; padding: 8px 12px; }
+    button.ghost { padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <a class="logo" href="/"><img src="/channel1-small.webp" onerror="this.onerror=null;this.src='/channel1.png'" width="420" height="331" alt="Geimfarinn – live aurora cameras in Iceland"></a>
+  <h1>GBZ &middot; 19.6 kHz</h1>
+  <p class="sub">UK naval transmitter, heard live in North Iceland</p>
+</header>
+
+<nav>
+  <a href="/about.php">ℹ️ About</a>
+  <a href="/weather.php">🌦️ Weather</a>
+  <a href="/archive.php">📂 Archive</a>
+  <a href="/news.php">📰 News</a>
+  <a href="/images.php">🖼️ Gallery</a>
+  <a href="/works.php">🔧 Works</a>
+  <a href="/ais.html">🚢 AIS</a>
+  <a href="https://www.instagram.com/geimfarinn" target="_blank" rel="noopener">📸 Instagram</a>
+</nav>
+
+<main>
+  <div class="bar">
+    <button id="play">&#9654; Listen</button>
+    <button id="freeze" class="ghost" disabled>Freeze</button>
+    <button id="save" class="ghost" disabled>Save picture</button>
+    <button id="full" class="ghost">Full screen</button>
+    <span id="status">Stopped</span>
+  </div>
+
+  <div id="wrap">
+    <canvas id="wf"></canvas>
+    <canvas id="ov"></canvas>
+    <div id="readout" hidden></div>
+  </div>
+
+  <div class="opts">
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+    <label>Contrast <input id="contrast" type="range" min="20" max="70" step="1"></label>
+    <label>Scroll speed
+      <select id="speed">
+        <option value="slow">Slow</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+      </select>
+    </label>
+  </div>
+
+  <noscript><p><audio controls preload="none" src="/gbz.mp3"></audio></p></noscript>
+
+  <div class="about">
+    <p>This is a UK naval transmitter at Anthorn in Cumbria, callsign GQD, also heard as GBZ, sending on 19.6 kHz. Radio waves this low go through seawater, which is why submarines are reached this way.</p>
+    <p>The real signal is far too high to hear, so the sound here is shifted down by 18.1 kHz. The picture is labelled with the real frequencies, about 500 Hz either side of 19.6 kHz.</p>
+    <p>The bright line is the carrier. It is much weaker here than the Norwegian station, and it widens and flickers when it is keyed.</p>
+    <p>Tap the picture to read the frequency and time, or Freeze it and save it as a picture.</p>
+    <p><a href="/vlf.html">&larr; Back to Hear the Aurora</a></p>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-links">
+    <a href="/about.php">About</a>
+    <a href="/works.php">Works</a>
+    <a href="https://www.instagram.com/geimfarinn" target="_blank" rel="noopener">Instagram</a>
+    <a href="https://www.youtube.com/@geimfarinn" target="_blank" rel="noopener">YouTube</a>
+    <a href="mailto:geimfarinn@netnurds.com">Contact</a>
+  </div>
+  <p>Aðaldalshraun Observatory &middot; Near Husavik &amp; Akureyri, Iceland</p>
+</footer>
+</div>
+
+<audio id="audio" crossorigin="anonymous" preload="none"></audio>
+
+<script>
+'use strict';
+
+const STREAM_URL = '/gbz.mp3';
+const SHIFT_HZ = 18100;                              // the stream is shifted down by this much
+const REAL_LO = 19100, REAL_HI = 20100;
+const GRID_HZ = 100;              // real frequencies shown in the picture
+const F_LO = REAL_LO - SHIFT_HZ, F_SPAN = REAL_HI - REAL_LO;   // same window in the shifted sound
+const FFT_SIZE = 8192;                                // about 6 Hz per step at 48 kHz
+const SPEEDS = { slow: 6, normal: 12, fast: 80 };      // columns per second
+const MAX_COLS = 128;                                 // most new pixels drawn in one go
+
+const $ = (id) => document.getElementById(id);
+const audio = $('audio'), wrap = $('wrap'), wf = $('wf'), ov = $('ov');
+const readout = $('readout'), statusEl = $('status');
+const btnPlay = $('play'), btnFreeze = $('freeze'), btnSave = $('save'), btnFull = $('full');
+const wctx = wf.getContext('2d', { alpha: false });
+const octx = ov.getContext('2d');
+
+// ---- settings, remembered per browser ----
+const S = { speed: 'normal', contrast: 45, volume: 0.8 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('vlf-gbz-settings') || '{}')); } catch (e) { /* no storage */ }
+if (!SPEEDS[S.speed]) S.speed = 'normal';
+S.contrast = Math.min(70, Math.max(20, +S.contrast || 45));
+S.volume = Math.min(1, Math.max(0, isFinite(+S.volume) ? +S.volume : 0.8));
+function saveSettings() { try { localStorage.setItem('vlf-gbz-settings', JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+// ---- colour map (inferno) ----
+const STOPS = ['000004', '160b39', '420a68', '6a176e', '932667', 'bc3754',
+               'dd513a', 'f37819', 'fca50a', 'f6d746', 'fcffa4'];
+const LUT = new Uint8ClampedArray(256 * 3);
+for (let i = 0; i < 256; i++) {
+  const p = i / 255 * 10, k = Math.min(9, Math.floor(p)), f = p - k;
+  for (let c = 0; c < 3; c++) {
+    const a = parseInt(STOPS[k].substr(c * 2, 2), 16), b = parseInt(STOPS[k + 1].substr(c * 2, 2), 16);
+    LUT[i * 3 + c] = Math.round(a + (b - a) * f);
+  }
+}
+
+// ---- state ----
+let ac = null, analyser = null, gainNode = null, spec = null;
+let running = false, frozen = false;
+let W = 0, H = 0, dpr = 1, cw = 1;          // canvas size, pixel ratio, column width
+let rowLo = null, rowHi = null;             // FFT bins covered by each pixel row
+let rowVals = null, sortBuf = null, colBuf = null;
+let floorDb = null;                         // running noise level
+let lastFrame = 0, acc = 0, lastSec = null;
+let times = null, tpos = 0;                 // time of each pixel column
+let pointer = null;                         // crosshair position, canvas pixels
+
+// ---- drawing helpers ----
+function label(ctx, txt, x, y) {
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3 * dpr;
+  ctx.strokeStyle = 'rgba(0,0,0,.75)';
+  ctx.strokeText(txt, x, y);
+  ctx.fillStyle = 'rgba(230,240,255,.9)';
+  ctx.fillText(txt, x, y);
+}
+
+function drawIdle(msg) {
+  wctx.fillStyle = '#000004';
+  wctx.fillRect(0, 0, W, H);
+  wctx.font = `${14 * dpr}px Inter, system-ui, sans-serif`;
+  wctx.textAlign = 'center';
+  wctx.textBaseline = 'middle';
+  wctx.fillStyle = '#7f8fae';
+  wctx.fillText(msg, W / 2, H / 2);
+}
+
+function drawOverlay(withCrosshair = true) {
+  octx.clearRect(0, 0, W, H);
+  octx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
+  octx.textAlign = 'left';
+  octx.textBaseline = 'middle';
+  for (let f = REAL_LO + GRID_HZ; f < REAL_HI; f += GRID_HZ) {      // a grid line, labelled in real kHz
+    const y = Math.round(H * (1 - (f - REAL_LO) / F_SPAN)) + 0.5;
+    octx.strokeStyle = f === 19600 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.10)';
+    octx.lineWidth = 1;
+    octx.beginPath(); octx.moveTo(0, y); octx.lineTo(W, y); octx.stroke();
+    label(octx, (f / 1000).toFixed(2) + (f === REAL_HI - GRID_HZ ? ' kHz' : ''), 5 * dpr, y);
+  }
+  if (withCrosshair && pointer) {
+    octx.save();
+    octx.setLineDash([4 * dpr, 4 * dpr]);
+    octx.strokeStyle = 'rgba(255,255,255,.55)';
+    octx.beginPath();
+    octx.moveTo(pointer.x, 0); octx.lineTo(pointer.x, H);
+    octx.moveTo(0, pointer.y); octx.lineTo(W, pointer.y);
+    octx.stroke();
+    octx.restore();
+  }
+}
+
+function buildRows() {
+  if (!H) return;
+  rowLo = new Int32Array(H);
+  rowHi = new Int32Array(H);
+  const binHz = (ac ? ac.sampleRate : 48000) / FFT_SIZE, top = FFT_SIZE / 2 - 1;
+  for (let y = 0; y < H; y++) {
+    const fTop = F_LO + F_SPAN * (1 - y / H), fBot = F_LO + F_SPAN * (1 - (y + 1) / H);
+    let lo = Math.floor(fBot / binHz), hi = Math.floor(fTop / binHz);
+    lo = Math.max(1, Math.min(top, lo));
+    hi = Math.max(lo, Math.min(top, hi));
+    rowLo[y] = lo; rowHi[y] = hi;
+  }
+}
+
+function clearPicture(msg) {
+  if (msg) drawIdle(msg); else { wctx.fillStyle = '#000004'; wctx.fillRect(0, 0, W, H); }
+  times.fill(NaN);
+}
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cw = Math.max(1, Math.round(dpr));
+  const r = wrap.getBoundingClientRect();
+  const nW = Math.max(100, Math.round(r.width * dpr)), nH = Math.max(100, Math.round(r.height * dpr));
+  if (nW === W && nH === H) return;
+  let old = null;
+  if (W && H && running) {                       // keep what's already drawn
+    old = document.createElement('canvas');
+    old.width = W; old.height = H;
+    old.getContext('2d').drawImage(wf, 0, 0);
+  }
+  W = nW; H = nH;
+  wf.width = ov.width = W;
+  wf.height = ov.height = H;
+  times = new Float64Array(W).fill(NaN); tpos = 0;
+  rowVals = new Float32Array(H);
+  sortBuf = new Float32Array(H);
+  colBuf = wctx.createImageData(MAX_COLS, H);
+  if (old) {
+    wctx.fillStyle = '#000004'; wctx.fillRect(0, 0, W, H);
+    const sw = old.width * H / old.height;
+    wctx.drawImage(old, 0, 0, old.width, old.height, W - sw, 0, sw, H);
+  } else {
+    drawIdle(running ? '' : 'Press Listen to start the waterfall');
+  }
+  pointer = null; readout.hidden = true;
+  buildRows();
+  drawOverlay();
+}
+
+// ---- the waterfall itself ----
+function shift(px) {
+  wctx.drawImage(wf, px, 0, W - px, H, 0, 0, W - px, H);
+}
+
+function addGap() {                              // marks a pause or hidden tab
+  const px = 2 * cw;
+  shift(px);
+  wctx.fillStyle = '#2a3550';
+  wctx.fillRect(W - px, 0, px, H);
+  for (let c = 0; c < px; c++) { tpos = (tpos + 1) % W; times[tpos] = NaN; }
+}
+
+function addColumns(n) {
+  const px = Math.min(MAX_COLS, n * cw);
+  shift(px);
+  analyser.getFloatFrequencyData(spec);
+
+  // strongest value in each pixel row
+  let heard = false;
+  for (let y = 0; y < H; y++) {
+    let m = -Infinity;
+    for (let b = rowLo[y]; b <= rowHi[y]; b++) if (spec[b] > m) m = spec[b];
+    rowVals[y] = m;
+    if (m > -1e30) heard = true;
+  }
+
+  // follow the noise level so the picture sets its own brightness
+  if (heard) {
+    sortBuf.set(rowVals);
+    sortBuf.sort();
+    const mid = sortBuf[H >> 1];
+    if (isFinite(mid)) {
+      if (floorDb === null || Math.abs(mid - floorDb) > 25) floorDb = mid;
+      else floorDb += (mid - floorDb) * 0.02;
+    }
+  }
+  const lo = (floorDb === null ? -100 : floorDb) - 6;
+  const span = 90 - S.contrast;
+
+  const d = colBuf.data, bw = colBuf.width;
+  for (let y = 0; y < H; y++) {
+    let v = (rowVals[y] - lo) / span;
+    v = v < 0 ? 0 : v > 1 ? 1 : v;
+    const k = (v * 255 | 0) * 3, r = LUT[k], g = LUT[k + 1], b = LUT[k + 2];
+    let o = y * bw * 4;
+    for (let c = 0; c < px; c++, o += 4) { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255; }
+  }
+
+  // time ticks: short every 10 seconds, long with a label every minute
+  const now = Date.now(), sec = Math.floor(now / 1000);
+  let tick = 0;
+  if (lastSec !== null && Math.floor(sec / 10) !== Math.floor(lastSec / 10)) {
+    tick = Math.floor(sec / 60) !== Math.floor(lastSec / 60) ? 2 : 1;
+  }
+  lastSec = sec;
+  if (tick) {
+    const len = (tick === 2 ? 12 : 6) * dpr;
+    for (let y = 0; y < len && y < H; y++) {
+      const o = (y * bw + px - 1) * 4;
+      d[o] = d[o + 1] = d[o + 2] = 210;
+    }
+  }
+  wctx.putImageData(colBuf, W - px, 0, 0, 0, px, H);
+  if (tick === 2) {
+    wctx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
+    wctx.textAlign = 'right';
+    wctx.textBaseline = 'top';
+    label(wctx, new Date(now).toISOString().substr(11, 5), W - px - 3 * dpr, 3 * dpr);
+  }
+
+  for (let c = 0; c < px; c++) { tpos = (tpos + 1) % W; times[tpos] = now; }
+  if (pointer) updateReadout();
+}
+
+function frame(t) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = t - lastFrame;
+  lastFrame = t;
+  if (frozen) return;
+  if (dt > 1000) { addGap(); acc = 0; return; }   // tab was hidden or phone slept
+  acc += dt / 1000 * SPEEDS[S.speed];
+  const n = Math.floor(acc);
+  if (n < 1) return;
+  acc -= n;
+  addColumns(n);
+}
+
+// ---- crosshair and readout ----
+function updateReadout() {
+  if (!pointer) { readout.hidden = true; return; }
+  const f = REAL_LO + F_SPAN * (1 - pointer.y / H);
+  const x = Math.max(0, Math.min(W - 1, Math.floor(pointer.x)));
+  const t = times[((tpos - (W - 1 - x)) % W + W) % W];
+  let txt = (f / 1000).toFixed(3) + ' kHz';
+  if (isFinite(t)) txt += ' · ' + new Date(t).toISOString().substr(11, 8) + ' UTC';
+  readout.textContent = txt;
+  readout.hidden = false;
+}
+
+function setPointer(e) {
+  const r = ov.getBoundingClientRect();
+  pointer = { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  drawOverlay();
+  updateReadout();
+}
+ov.addEventListener('pointerdown', (e) => {
+  if (pointer && e.pointerType !== 'mouse') {    // touch: tap again to clear the crosshair
+    pointer = null; drawOverlay(); updateReadout();
+    return;
+  }
+  setPointer(e);
+});
+ov.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) setPointer(e); });
+ov.addEventListener('pointerleave', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  pointer = null; drawOverlay(); updateReadout();
+});
+
+// ---- stream handling ----
+let retryTimer = null, retryDelay = 5000, lastCT = -1, stuckSince = 0;
+
+function setStatus(txt, cls) { statusEl.textContent = txt; statusEl.className = cls || ''; }
+
+function connect() {
+  clearTimeout(retryTimer);
+  setStatus('Connecting…');
+  audio.src = STREAM_URL;
+  const p = audio.play();
+  if (p) p.catch(() => { /* errors arrive through the error event */ });
+  stuckSince = performance.now();
+}
+
+function scheduleRetry(why) {
+  setStatus(why + ', trying again…', 'bad');
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 60000);
+  stuckSince = Infinity;
+}
+
+audio.addEventListener('playing', () => { if (running) { setStatus('Live', 'live'); retryDelay = 5000; } });
+audio.addEventListener('waiting', () => { if (running) setStatus('Buffering…'); });
+audio.addEventListener('error', () => { if (running) scheduleRetry('Stream not reachable'); });
+audio.addEventListener('ended', () => { if (running) scheduleRetry('Stream ended'); });
+
+setInterval(() => {                               // restart if the sound stops moving
+  if (!running) return;
+  if (audio.currentTime !== lastCT) { lastCT = audio.currentTime; stuckSince = performance.now(); }
+  else if (performance.now() - stuckSince > 15000) scheduleRetry('Stream stalled');
+}, 2000);
+
+async function start() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ac = new AC({ sampleRate: 48000, latencyHint: 'playback' }); }   // match the stream, no resampling
+    catch (e) { ac = new AC(); }
+    analyser = ac.createAnalyser();
+    analyser.fftSize = FFT_SIZE;
+    analyser.smoothingTimeConstant = 0;
+    gainNode = ac.createGain();
+    gainNode.gain.value = S.volume;
+    const src = ac.createMediaElementSource(audio);
+    src.connect(analyser);                       // the picture
+    src.connect(gainNode).connect(ac.destination); // the sound
+    spec = new Float32Array(analyser.frequencyBinCount);
+    buildRows();
+  }
+  try { await ac.resume(); } catch (e) { /* carry on */ }
+  running = true; frozen = false; floorDb = null; lastSec = null; acc = 0;
+  clearPicture();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+  connect();
+  btnPlay.textContent = '■ Stop';
+  btnFreeze.disabled = btnSave.disabled = false;
+  btnFreeze.textContent = 'Freeze';
+}
+
+function stop() {
+  running = false;
+  clearTimeout(retryTimer);
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  setStatus('Stopped');
+  btnPlay.textContent = '▶ Listen';
+  btnFreeze.disabled = true;
+}
+
+// ---- buttons and settings ----
+btnPlay.addEventListener('click', () => { running ? stop() : start(); });
+
+btnFreeze.addEventListener('click', () => {
+  frozen = !frozen;
+  btnFreeze.textContent = frozen ? 'Resume' : 'Freeze';
+  if (!frozen) { addGap(); lastFrame = performance.now(); acc = 0; }
+});
+
+btnSave.addEventListener('click', () => {
+  const pad = Math.round(26 * dpr);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H + pad;
+  const x = c.getContext('2d');
+  x.drawImage(wf, 0, 0);
+  drawOverlay(false); x.drawImage(ov, 0, 0); drawOverlay(true);
+  x.fillStyle = '#05070d';
+  x.fillRect(0, H, W, pad);
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  x.font = `${12 * dpr}px Inter, system-ui, sans-serif`;
+  x.textBaseline = 'middle';
+  x.fillStyle = '#d6e2f5';
+  x.textAlign = 'left';
+  x.fillText('Geimfarinn GBZ 19.6 kHz · North Iceland · ' + stamp, 8 * dpr, H + pad / 2);
+  x.textAlign = 'right';
+  x.fillText('netnurds.com', W - 8 * dpr, H + pad / 2);
+  c.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'geimfarinn-gbz-' + stamp.replace(/\D/g, '').slice(0, 12) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+});
+
+btnFull.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+});
+
+const volEl = $('volume'), conEl = $('contrast'), speedEl = $('speed');
+volEl.value = S.volume; conEl.value = S.contrast; speedEl.value = S.speed;
+
+volEl.addEventListener('input', () => {
+  S.volume = +volEl.value;
+  if (gainNode) gainNode.gain.value = S.volume;
+  saveSettings();
+});
+conEl.addEventListener('input', () => { S.contrast = +conEl.value; saveSettings(); });
+speedEl.addEventListener('change', () => { S.speed = speedEl.value; saveSettings(); });
+
+new ResizeObserver(resize).observe(wrap);
+resize();
+</script>
+</body>
+</html>

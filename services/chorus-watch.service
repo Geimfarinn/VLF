@@ -1,0 +1,14 @@
+[Unit]
+Description=Chorus watch: keeps the liveliest natural VLF and lists it on /chorus/
+After=network-online.target icecast2.service vlf-stream.service
+Wants=network-online.target
+
+[Service]
+User=timbo
+ExecStart=/usr/bin/python3 /home/timbo/chorus-watch.py
+Restart=always
+RestartSec=20
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

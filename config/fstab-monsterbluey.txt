@@ -1,0 +1,1 @@
+//MONSTERBLUEY-ADDRESS/WholeDrive /mnt/mb cifs ip=MONSTERBLUEY-ADDRESS,credentials=/root/.mbcreds,uid=timbo,gid=timbo,nofail,_netdev,x-systemd.automount 0 0

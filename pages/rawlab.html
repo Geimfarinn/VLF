@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>VLF lab (private)</title>
+<style>
+  :root {
+    --bg: #060810;
+    --panel: #111827;
+    --line: #1e2d40;
+    --text: #cdd6e0;
+    --dim: #6b7c93;
+    --aurora: #3bffc8;
+    --tune: #ff4d5e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+  main { width: 100%; padding: 8px 10px 30px; }
+  h1 { margin: 2px 0 6px; font-size: 1rem; font-weight: 600; color: var(--aurora); letter-spacing: .04em; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+  button {
+    font: 600 .95rem system-ui, sans-serif;
+    color: var(--bg); background: var(--aurora);
+    border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer;
+  }
+  button.ghost { color: var(--text); background: transparent; border: 1px solid var(--line); padding: 8px 12px; }
+  button:disabled { opacity: .4; cursor: default; }
+  #status { color: var(--dim); }
+  #status.live { color: var(--aurora); }
+  #status.live::before { content: "\25CF  "; }
+  #status.bad { color: #ff8a7a; }
+  .freqrow { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 4px 0 6px; }
+  #freq { font: 700 2rem ui-monospace, monospace; color: #fff; letter-spacing: .02em; }
+  #freq small { font-size: 1rem; color: var(--dim); font-weight: 400; }
+  #station { color: var(--aurora); font-weight: 600; }
+  #mode { color: var(--dim); font-size: .85rem; }
+  #wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(360px, 66vh, 900px);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000004;
+  }
+  #wrap:fullscreen { height: 100%; border: 0; border-radius: 0; }
+  #wrap canvas { position: absolute; left: 0; width: 100%; }
+  #sp { top: 0; }
+  #ov { top: 0; height: 100%; cursor: crosshair; touch-action: pan-y; }
+  #hover {
+    position: absolute; top: 6px; right: 8px;
+    padding: 3px 7px; border-radius: 6px;
+    background: rgba(5, 7, 13, .8);
+    font-size: .8rem; pointer-events: none;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px 12px;
+    margin: 10px 0 4px;
+  }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--dim); }
+  .wide { grid-column: 1 / -1; }
+  select, input { width: 100%; accent-color: var(--aurora); }
+  select, input[type=text] {
+    padding: 7px; font: inherit; color: var(--text);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .tunebox { display: flex; gap: 6px; align-items: stretch; }
+  .tunebox button { padding: 6px 14px; font-size: 1.1rem; }
+  .tunebox input { flex: 1; font-family: ui-monospace, monospace; font-size: 1.05rem; text-align: center; }
+  .zoombox { display: flex; gap: 6px; flex-wrap: wrap; }
+  .zoombox button { flex: 1; }
+  .about { max-width: 70ch; margin-top: 18px; line-height: 1.6; font-size: 1rem; color: var(--dim); }
+  .stationlist { margin: 0 0 18px; padding-left: 1.2em; columns: 2 260px; column-gap: 24px; }
+  .stationlist li { break-inside: avoid; margin: 2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>VLF lab &middot; private</h1>
+
+  <div class="bar">
+    <button id="play">&#9654; Listen</button>
+    <button id="freeze" class="ghost" disabled>Freeze</button>
+    <button id="save" class="ghost" disabled>Save picture</button>
+    <button id="full" class="ghost">Full screen</button>
+    <span id="status">Stopped</span>
+  </div>
+
+  <div class="freqrow">
+    <span id="freq">-</span>
+    <span id="station"></span>
+    <span id="mode"></span>
+  </div>
+
+  <div id="wrap">
+    <canvas id="sp"></canvas>
+    <canvas id="wf"></canvas>
+    <canvas id="ov"></canvas>
+    <div id="hover" hidden></div>
+  </div>
+
+  <div class="grid">
+    <label class="wide">Station
+      <select id="preset"></select>
+    </label>
+    <label class="wide">Tune (kHz)
+      <span class="tunebox">
+        <button id="down" class="ghost" type="button">&minus;</button>
+        <input id="tunein" type="text" inputmode="decimal">
+        <button id="up" class="ghost" type="button">+</button>
+      </span>
+    </label>
+    <label>Step
+      <select id="step">
+        <option value="10">10 Hz</option>
+        <option value="50">50 Hz</option>
+        <option value="100">100 Hz</option>
+        <option value="500">500 Hz</option>
+        <option value="1000">1 kHz</option>
+      </select>
+    </label>
+    <label>Listening width
+      <select id="width">
+        <option value="100">100 Hz</option>
+        <option value="200">200 Hz</option>
+        <option value="400">400 Hz</option>
+        <option value="1000">1 kHz</option>
+        <option value="2000">2 kHz</option>
+        <option value="5000">5 kHz</option>
+        <option value="8000">8 kHz</option>
+        <option value="10000">10 kHz</option>
+      </select>
+    </label>
+    <label class="wide">View
+      <span class="zoombox">
+        <button id="zin" class="ghost" type="button">Zoom in</button>
+        <button id="zout" class="ghost" type="button">Zoom out</button>
+        <button id="vnavy" class="ghost" type="button">Navy band</button>
+        <button id="vall" class="ghost" type="button">Whole range</button>
+      </span>
+    </label>
+    <label>Detail
+      <select id="detail">
+        <option value="normal">Normal</option>
+        <option value="fine">Fine</option>
+        <option value="finest">Finest</option>
+      </select>
+    </label>
+    <label>Waterfall speed
+      <select id="speed">
+        <option value="slow">Slow</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+      </select>
+    </label>
+    <label>Auto level
+      <select id="agc">
+        <option value="on">On</option>
+        <option value="off">Off</option>
+      </select>
+    </label>
+    <label>Intensity <input id="contrast" type="range" min="20" max="70" step="1"></label>
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+  </div>
+
+  <div class="about">
+    <p>These are the stations you can pick from the Station list so far. New ones come and go, so it's worth having a look round for yourself.</p>
+    <ul class="stationlist">
+      <li>JXN, Norway &middot; 16.4 kHz</li>
+      <li>SAQ Grimeton, Sweden (special days only) &middot; 17.2 kHz</li>
+      <li>Russia &middot; 18.1 kHz</li>
+      <li>Unidentified &middot; 19.1 kHz</li>
+      <li>GBZ, UK &middot; 19.6 kHz</li>
+      <li>ICV, Sardinia, Italy &middot; 20.27 kHz</li>
+      <li>Beta, Russian time signal &middot; 20.5 and 23.0 kHz</li>
+      <li>HWU, France &middot; 20.9 kHz</li>
+      <li>Skelton, UK &middot; 22.1 kHz</li>
+      <li>DHO38, Germany &middot; 23.4 kHz</li>
+      <li>NAA, Maine, USA &middot; 24.0 kHz</li>
+      <li>NLK, Washington State, USA &middot; 24.8 kHz</li>
+      <li>NML, North Dakota, USA &middot; 25.2 kHz</li>
+      <li>NRK, Grindavík, Iceland &middot; 37.5 kHz</li>
+      <li>Swedish Navy &middot; 42.5 kHz</li>
+      <li>NSY, Sicily, Italy &middot; 45.9 kHz</li>
+      <li>Mystery bursts &middot; 47 to 55 kHz</li>
+      <li>UK Royal Navy &middot; 51.95 kHz</li>
+      <li>Unidentified strong line &middot; 57.4 kHz</li>
+      <li>MSF, UK time signal &middot; 60.0 kHz</li>
+      <li>French Navy &middot; 62.6 and 65.8 kHz</li>
+      <li>FTA63, France &middot; 63.85 kHz</li>
+      <li>RBU, Russian time signal &middot; 66.7 kHz</li>
+      <li>DCF77, German time signal &middot; 77.5 kHz</li>
+    </ul>
+  </div>
+</main>
+
+<audio id="audio" crossorigin="anonymous" preload="none"></audio>
+
+<script>
+'use strict';
+
+const STREAM_URL = '/raw.flac';                       // private lossless mount on the vlf Pi
+const WANT_RATE = 192000;                             // asks the browser for a 192 kHz audio context
+const DETAILS = { normal: 4096, fine: 16384, finest: 32768 };
+const SPEEDS = { slow: 5, normal: 15, fast: 40 };     // waterfall rows per second
+const SPEC_SHARE = 0.32;                              // part of the display used by the spectrum
+const MIN_SPAN = 500;                                 // narrowest view, Hz
+const DIRECT_BELOW = 1000;                            // a slice reaching below this plays as it is
+const TONE = 700;                                     // pitch a tuned station plays at, Hz
+
+// the signals found on the loop so far
+const STATIONS = [
+  { name: 'Natural radio (sferics, whistlers, chorus)', f: 5150, w: 10000, view: 24000 },
+  { name: 'JXN Norway', f: 16400, w: 400, view: 3000 },
+  { name: 'SAQ Grimeton (special days only)', f: 17200, w: 200, view: 3000 },
+  { name: 'Russia', f: 18100, w: 400, view: 3000 },
+  { name: 'Unidentified', f: 19100, w: 400, view: 3000 },
+  { name: 'GBZ UK', f: 19600, w: 400, view: 3000 },
+  { name: 'ICV Italy (Sardinia)', f: 20270, w: 400, view: 3000 },
+  { name: 'Beta Russian time signal', f: 20500, w: 200, view: 3000 },
+  { name: 'HWU France', f: 20900, w: 400, view: 3000 },
+  { name: 'Skelton UK', f: 22100, w: 400, view: 3000 },
+  { name: 'Beta Russian time signal', f: 23000, w: 200, view: 3000 },
+  { name: 'DHO38 Germany', f: 23400, w: 400, view: 3000 },
+  { name: 'NAA Maine', f: 24000, w: 400, view: 3000 },
+  { name: 'NLK Washington State', f: 24800, w: 400, view: 3000 },
+  { name: 'NML North Dakota', f: 25200, w: 400, view: 3000 },
+  { name: 'NRK Grindavík', f: 37500, w: 400, view: 3000 },
+  { name: 'Swedish Navy', f: 42500, w: 400, view: 3000 },
+  { name: 'NSY Sicily', f: 45900, w: 400, view: 3000 },
+  { name: 'Mystery bursts', f: 51000, w: 8000, view: 12000 },
+  { name: 'UK Royal Navy', f: 51950, w: 400, view: 3000 },
+  { name: 'Unknown strong line', f: 57400, w: 400, view: 3000 },
+  { name: 'MSF UK time signal', f: 60000, w: 200, view: 3000 },
+  { name: 'French Navy', f: 62600, w: 400, view: 3000 },
+  { name: 'FTA63 France', f: 63850, w: 400, view: 3000 },
+  { name: 'French Navy (Kerlouan)', f: 65800, w: 400, view: 3000 },
+  { name: 'RBU Russia time signal', f: 66667, w: 400, view: 3000 },
+  { name: 'DCF77 Germany time signal', f: 77500, w: 400, view: 3000 }
+];
+
+const $ = (id) => document.getElementById(id);
+const audio = $('audio'), wrap = $('wrap'), sp = $('sp'), wf = $('wf'), ov = $('ov');
+const hoverEl = $('hover'), statusEl = $('status');
+const btnPlay = $('play'), btnFreeze = $('freeze'), btnSave = $('save'), btnFull = $('full');
+const sctx = sp.getContext('2d', { alpha: false });
+const wctx = wf.getContext('2d', { alpha: false });
+const octx = ov.getContext('2d');
+
+// ---- settings, remembered per browser ----
+const S = { tune: 16400, width: 400, vmin: 0, vmax: 96000, detail: 'fine', speed: 'normal',
+            contrast: 45, volume: 0.5, agc: 'on', step: 50 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('vlf-lab2') || '{}')); } catch (e) { /* no storage */ }
+for (const k of ['tune', 'width', 'vmin', 'vmax', 'contrast', 'volume', 'step']) S[k] = +S[k];
+if (!DETAILS[S.detail]) S.detail = 'fine';
+if (!SPEEDS[S.speed]) S.speed = 'normal';
+if (S.agc !== 'off') S.agc = 'on';
+if (!isFinite(S.volume)) S.volume = 0.5;
+function saveSettings() { try { localStorage.setItem('vlf-lab2', JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+// ---- colour map (inferno) ----
+const STOPS = ['000004', '160b39', '420a68', '6a176e', '932667', 'bc3754',
+               'dd513a', 'f37819', 'fca50a', 'f6d746', 'fcffa4'];
+const LUT = new Uint8ClampedArray(256 * 3);
+for (let i = 0; i < 256; i++) {
+  const p = i / 255 * 10, k = Math.min(9, Math.floor(p)), f = p - k;
+  for (let c = 0; c < 3; c++) {
+    const a = parseInt(STOPS[k].substr(c * 2, 2), 16), b = parseInt(STOPS[k + 1].substr(c * 2, 2), 16);
+    LUT[i * 3 + c] = Math.round(a + (b - a) * f);
+  }
+}
+
+// ---- state ----
+let ac = null, analyser = null, volNode = null, spec = null, snd = null;
+let running = false, frozen = false;
+let W = 0, H = 0, SH = 0, WH = 0, dpr = 1, rowPx = 1;   // width, heights (spectrum, waterfall)
+let colLo = null, colHi = null, colVals = null, colAvg = null, sortBuf = null, rowBuf = null;
+let floorDb = null, lastFrame = 0, acc = 0, lastMin = null;
+let hoverX = null;
+
+// ---- frequency helpers ----
+function rate() { return ac ? ac.sampleRate : WANT_RATE; }
+function nyq() { return rate() / 2; }
+function fftSize() { return analyser ? analyser.fftSize : DETAILS[S.detail]; }
+function vspan() { return S.vmax - S.vmin; }
+function xOf(f) { return (f - S.vmin) / vspan() * W; }
+function fOf(x) { return S.vmin + x / W * vspan(); }
+function kHz(f, d = 3) { return (f / 1000).toFixed(d); }
+
+function niceStep(span) {
+  const raw = span / 8;
+  for (const s of [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) if (s >= raw) return s;
+  return 20000;
+}
+
+// ---- view and tuning ----
+function setView(centre, span, keepPicture) {
+  span = Math.max(MIN_SPAN, Math.min(nyq(), span));
+  let lo = centre - span / 2;
+  lo = Math.max(0, Math.min(nyq() - span, lo));
+  S.vmin = lo; S.vmax = lo + span;
+  buildCols();
+  if (!keepPicture) clearWaterfall();
+  drawOverlay();
+  saveSettings();
+}
+
+function clampTune(f) {
+  const half = S.width / 2;
+  return Math.max(half, Math.min(nyq() - half, f));
+}
+
+function setTune(f) {
+  S.tune = Math.round(clampTune(f));
+  if (S.tune - S.width / 2 < S.vmin || S.tune + S.width / 2 > S.vmax) setView(S.tune, vspan());
+  updateSound();
+  updateDisplay();
+  drawOverlay();
+  saveSettings();
+}
+
+function stationAt(f) {
+  let best = null;
+  for (const s of STATIONS) if (Math.abs(s.f - f) <= Math.max(150, s.w / 4) && (!best || Math.abs(s.f - f) < Math.abs(best.f - f))) best = s;
+  return best;
+}
+
+function updateDisplay() {
+  $('freq').innerHTML = kHz(S.tune) + ' <small>kHz</small>';
+  const st = stationAt(S.tune);
+  $('station').textContent = st ? st.name : '';
+  $('mode').textContent = isDirect() ? 'heard as it is' : 'heard as a tone';
+  $('tunein').value = kHz(S.tune);
+  $('width').value = String(S.width);
+  const sel = $('preset');
+  sel.value = st ? String(STATIONS.indexOf(st)) : '';
+}
+
+// ---- display layout ----
+function buildCols() {
+  if (!W) return;
+  colLo = new Int32Array(W); colHi = new Int32Array(W);
+  const binHz = rate() / fftSize(), top = fftSize() / 2 - 1;
+  for (let x = 0; x < W; x++) {
+    const a = fOf(x), b = fOf(x + 1);
+    let lo = Math.floor(a / binHz), hi = Math.floor(b / binHz);
+    if (hi <= lo) lo = hi = Math.round((a + b) / 2 / binHz);   // zoomed in past one step per column
+    colLo[x] = Math.max(1, Math.min(top, lo));
+    colHi[x] = Math.max(colLo[x], Math.min(top, hi));
+  }
+  colAvg = null;
+}
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  rowPx = Math.max(1, Math.round(dpr));
+  const r = wrap.getBoundingClientRect();
+  const nW = Math.max(100, Math.round(r.width * dpr)), nH = Math.max(160, Math.round(r.height * dpr));
+  if (nW === W && nH === H) return;
+  let old = null;
+  if (W && WH && running) { old = document.createElement('canvas'); old.width = W; old.height = WH; old.getContext('2d').drawImage(wf, 0, 0); }
+  W = nW; H = nH; SH = Math.round(H * SPEC_SHARE); WH = H - SH;
+  sp.width = W; sp.height = SH; sp.style.height = (SH / dpr) + 'px';
+  wf.width = W; wf.height = WH; wf.style.top = (SH / dpr) + 'px'; wf.style.height = (WH / dpr) + 'px';
+  ov.width = W; ov.height = H;
+  colVals = new Float32Array(W); sortBuf = new Float32Array(W);
+  rowBuf = wctx.createImageData(W, 1);
+  if (old) { clearWaterfall(); wctx.drawImage(old, 0, 0, old.width, old.height, 0, 0, W, old.height * W / old.width); }
+  else clearWaterfall(running ? '' : 'Press Listen to start');
+  buildCols();
+  drawSpectrum(null);
+  drawOverlay();
+}
+
+function clearWaterfall(msg) {
+  wctx.fillStyle = '#000004';
+  wctx.fillRect(0, 0, W, WH);
+  if (msg) {
+    wctx.font = `${14 * dpr}px system-ui, sans-serif`;
+    wctx.textAlign = 'center'; wctx.textBaseline = 'middle';
+    wctx.fillStyle = '#7f8fae';
+    wctx.fillText(msg, W / 2, WH / 2);
+  }
+  lastMin = null;
+}
+
+// ---- drawing ----
+function label(ctx, txt, x, y, align) {
+  ctx.textAlign = align || 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3 * dpr;
+  ctx.strokeStyle = 'rgba(0,0,0,.8)';
+  ctx.strokeText(txt, x, y);
+  ctx.fillStyle = 'rgba(230,240,255,.92)';
+  ctx.fillText(txt, x, y);
+}
+
+// frequency grid, scale, tuning strip, hover line
+function drawOverlay() {
+  if (!W) return;
+  octx.clearRect(0, 0, W, H);
+  const step = niceStep(vspan()), dec = step >= 1000 ? 0 : step >= 100 ? 1 : 2;
+  octx.font = `${11 * dpr}px system-ui, sans-serif`;
+  octx.textBaseline = 'bottom';
+  for (let f = Math.ceil(S.vmin / step) * step; f <= S.vmax; f += step) {
+    const x = Math.round(xOf(f)) + 0.5;
+    octx.strokeStyle = 'rgba(255,255,255,.09)';
+    octx.lineWidth = 1;
+    octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, H); octx.stroke();
+    if (x > 14 * dpr && x < W - 34 * dpr) label(octx, kHz(f, dec), x, SH - 3 * dpr);
+  }
+  label(octx, 'kHz', W - 4 * dpr, SH - 3 * dpr, 'right');
+  // spectrum / waterfall divider
+  octx.fillStyle = 'rgba(255,255,255,.18)';
+  octx.fillRect(0, SH, W, Math.max(1, dpr));
+
+  // the slice being listened to
+  const x1 = xOf(S.tune - S.width / 2), x2 = xOf(S.tune + S.width / 2), xc = Math.round(xOf(S.tune)) + 0.5;
+  octx.fillStyle = 'rgba(255,255,255,.13)';
+  octx.fillRect(x1, 0, Math.max(1, x2 - x1), H);
+  octx.strokeStyle = 'rgba(255,255,255,.35)';
+  octx.lineWidth = 1;
+  octx.beginPath(); octx.moveTo(Math.round(x1) + 0.5, 0); octx.lineTo(Math.round(x1) + 0.5, H);
+  octx.moveTo(Math.round(x2) + 0.5, 0); octx.lineTo(Math.round(x2) + 0.5, H); octx.stroke();
+  octx.strokeStyle = '#ff4d5e';
+  octx.lineWidth = Math.max(1, dpr);
+  octx.beginPath(); octx.moveTo(xc, 0); octx.lineTo(xc, H); octx.stroke();
+
+  if (hoverX !== null) {
+    octx.save();
+    octx.setLineDash([4 * dpr, 4 * dpr]);
+    octx.strokeStyle = 'rgba(255,255,255,.5)';
+    octx.lineWidth = 1;
+    octx.beginPath(); octx.moveTo(hoverX + 0.5, 0); octx.lineTo(hoverX + 0.5, H); octx.stroke();
+    octx.restore();
+  }
+}
+
+function dbRange() {
+  const lo = (floorDb === null ? -100 : floorDb) - 6;
+  return { lo, span: 90 - S.contrast };
+}
+
+function drawSpectrum(vals) {
+  sctx.fillStyle = '#04060c';
+  sctx.fillRect(0, 0, W, SH);
+  sctx.strokeStyle = 'rgba(255,255,255,.06)';
+  sctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = Math.round(SH * i / 4) + 0.5; sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(W, y); sctx.stroke(); }
+  if (!vals) return;
+  const { lo, span } = dbRange(), full = span + 25, top = 14 * dpr, h = SH - top - 16 * dpr;
+  const yOf = (v) => { let t = (v - lo) / full; t = t < 0 || !(t === t) ? 0 : t > 1 ? 1 : t; return top + h * (1 - t); };
+  sctx.beginPath();
+  sctx.moveTo(0, SH);
+  for (let x = 0; x < W; x++) sctx.lineTo(x, yOf(vals[x]));
+  sctx.lineTo(W, SH);
+  sctx.closePath();
+  sctx.fillStyle = 'rgba(59,255,200,.18)';
+  sctx.fill();
+  sctx.beginPath();
+  for (let x = 0; x < W; x++) { const y = yOf(vals[x]); if (x) sctx.lineTo(x, y); else sctx.moveTo(x, y); }
+  sctx.strokeStyle = '#3bffc8';
+  sctx.lineWidth = Math.max(1, dpr);
+  sctx.stroke();
+}
+
+function readSpectrum() {
+  analyser.getFloatFrequencyData(spec);
+  let heard = false;
+  for (let x = 0; x < W; x++) {
+    let m = -Infinity;
+    for (let b = colLo[x]; b <= colHi[x]; b++) if (spec[b] > m) m = spec[b];
+    colVals[x] = m;
+    if (m > -1e30) heard = true;
+  }
+  if (!heard) return false;
+  sortBuf.set(colVals); sortBuf.sort();
+  const mid = sortBuf[W >> 1];
+  if (isFinite(mid)) {
+    if (floorDb === null || Math.abs(mid - floorDb) > 25) floorDb = mid;
+    else floorDb += (mid - floorDb) * 0.02;
+  }
+  if (!colAvg) colAvg = Float32Array.from(colVals);
+  else for (let x = 0; x < W; x++) colAvg[x] = isFinite(colVals[x]) ? colAvg[x] * 0.6 + colVals[x] * 0.4 : colAvg[x];
+  return true;
+}
+
+function addRows(n) {
+  const px = Math.min(WH, n * rowPx);
+  wctx.drawImage(wf, 0, 0, W, WH - px, 0, px, W, WH - px);     // push everything down
+  const { lo, span } = dbRange(), d = rowBuf.data;
+  for (let x = 0, o = 0; x < W; x++, o += 4) {
+    let v = (colVals[x] - lo) / span;
+    v = v < 0 || !(v === v) ? 0 : v > 1 ? 1 : v;
+    const k = (v * 255 | 0) * 3;
+    d[o] = LUT[k]; d[o + 1] = LUT[k + 1]; d[o + 2] = LUT[k + 2]; d[o + 3] = 255;
+  }
+  for (let r = 0; r < px; r++) wctx.putImageData(rowBuf, 0, r);
+  const now = new Date(), min = Math.floor(now.getTime() / 60000);
+  if (lastMin !== null && min !== lastMin) {                    // minute mark on the left
+    wctx.fillStyle = 'rgba(220,230,255,.85)';
+    wctx.fillRect(0, 0, 10 * dpr, Math.max(1, dpr));
+    wctx.font = `${10 * dpr}px system-ui, sans-serif`;
+    wctx.textBaseline = 'top';
+    label(wctx, now.toISOString().substr(11, 5), 13 * dpr, 2 * dpr, 'left');
+  }
+  lastMin = min;
+}
+
+function frame(t) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = t - lastFrame;
+  lastFrame = t;
+  runAgc(dt);
+  if (frozen) return;
+  if (!readSpectrum()) return;
+  drawSpectrum(colAvg);
+  if (dt > 1000) { acc = 0; return; }
+  acc += dt / 1000 * SPEEDS[S.speed];
+  const n = Math.floor(acc);
+  if (n < 1) return;
+  acc -= n;
+  addRows(n);
+}
+
+// ---- touch and mouse ----
+let drag = null;
+function eventX(e) { const r = ov.getBoundingClientRect(); return (e.clientX - r.left) * W / r.width; }
+
+function snapToPeak(x) {                          // a tap lands on the nearest strong line
+  if (!colAvg) return fOf(x);
+  const reach = Math.round(8 * dpr);
+  let best = Math.round(x), bv = -Infinity;
+  for (let i = Math.max(0, best - reach); i <= Math.min(W - 1, best + reach); i++) if (colAvg[i] > bv) { bv = colAvg[i]; best = i; }
+  const { lo } = dbRange();
+  return bv > lo + 12 ? fOf(best + 0.5) : fOf(x);
+}
+
+ov.addEventListener('pointerdown', (e) => { drag = { x0: e.clientX, moved: false }; });
+ov.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    hoverX = Math.round(eventX(e));
+    hoverEl.textContent = kHz(fOf(hoverX)) + ' kHz';
+    hoverEl.hidden = false;
+    drawOverlay();
+  }
+  if (!drag || !(e.buttons || e.pointerType !== 'mouse')) return;
+  if (!drag.moved && Math.abs(e.clientX - drag.x0) < 6) return;
+  drag.moved = true;
+  setTune(fOf(eventX(e)));
+});
+ov.addEventListener('pointerup', (e) => {
+  if (drag && !drag.moved) setTune(snapToPeak(eventX(e)));
+  drag = null;
+});
+ov.addEventListener('pointercancel', () => { drag = null; });
+ov.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse') { hoverX = null; hoverEl.hidden = true; drawOverlay(); }
+});
+ov.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  setTune(S.tune + (e.deltaY < 0 ? 1 : -1) * S.step);
+}, { passive: false });
+
+// ---- the sound ----
+// A slice reaching down near 0 Hz plays as it is (like the main stream).
+// Anything higher is moved down so its centre plays as a steady tone, without a mirror image.
+function isDirect() { return S.tune - S.width / 2 < DIRECT_BELOW; }
+
+function buildSound(src) {
+  const bq = (type, f) => new BiquadFilterNode(ac, { type, frequency: f });
+  const cosW = ac.createPeriodicWave(new Float32Array([0, 1]), new Float32Array([0, 0]));
+  const sinW = ac.createPeriodicWave(new Float32Array([0, 0]), new Float32Array([0, 1]));
+  const osc = (w) => new OscillatorNode(ac, { periodicWave: w, frequency: 1000 });
+  const mixer = () => new GainNode(ac, { gain: 0 });   // gain driven by an oscillator = multiplier
+  const chain = (first, nodes) => nodes.reduce((a, n) => a.connect(n), first);
+
+  // direct path
+  const dHps = [bq('highpass', 300), bq('highpass', 300)];
+  const dLps = [0, 1, 2, 3].map(() => bq('lowpass', 10000));
+  const dOn = new GainNode(ac, { gain: 1 });
+  chain(src, dHps.concat(dLps, [dOn]));
+
+  // moved path: two mixers in quadrature, low-pass, two more mixers, added together
+  const c1 = osc(cosW), s1 = osc(sinW), c2 = osc(cosW), s2 = osc(sinW);
+  const mI = mixer(), mQ = mixer(), mI2 = mixer(), mQ2 = mixer();
+  c1.connect(mI.gain); s1.connect(mQ.gain); c2.connect(mI2.gain); s2.connect(mQ2.gain);
+  const lpI = [0, 1, 2, 3].map(() => bq('lowpass', 200));
+  const lpQ = [0, 1, 2, 3].map(() => bq('lowpass', 200));
+  src.connect(mI); chain(mI, lpI).connect(mI2);
+  src.connect(mQ); chain(mQ, lpQ).connect(mQ2);
+  const sOn = new GainNode(ac, { gain: 0 });
+  mI2.connect(sOn); mQ2.connect(sOn);
+  const t0 = ac.currentTime + 0.05;
+  for (const o of [c1, s1, c2, s2]) o.start(t0);   // same start keeps each pair locked together
+
+  const boost = new GainNode(ac, { gain: 1 });
+  const agc = new GainNode(ac, { gain: 1 });
+  const meter = ac.createAnalyser(); meter.fftSize = 2048;
+  const limiter = new DynamicsCompressorNode(ac, { threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.1 });
+  dOn.connect(boost); sOn.connect(boost);
+  boost.connect(agc).connect(limiter).connect(volNode);
+  agc.connect(meter);
+
+  snd = { dHps, dLps, dOn, sOn, boost, agc, meter, mbuf: new Float32Array(meter.fftSize), level: 1, sinceAgc: 0,
+          c1, s1, c2, s2, lps: lpI.concat(lpQ) };
+  updateSound();
+}
+
+function updateSound() {
+  if (!snd) return;
+  const t = ac.currentTime, db = (x) => Math.pow(10, x / 20), half = S.width / 2;
+  if (isDirect()) {
+    const lo = Math.max(300, S.tune - half), hi = Math.min(nyq() * 0.95, S.tune + half);
+    for (const f of snd.dHps) f.frequency.setValueAtTime(lo, t);
+    for (const f of snd.dLps) f.frequency.setValueAtTime(hi, t);
+    snd.boost.gain.setValueAtTime(db(36), t);
+    snd.sOn.gain.setValueAtTime(0, t);
+    snd.dOn.gain.setValueAtTime(1, t);
+  } else {
+    const f2 = Math.max(TONE, half + 300);           // centre of the slice plays at this pitch
+    for (const o of [snd.c1, snd.s1]) o.frequency.setValueAtTime(S.tune, t);
+    for (const o of [snd.c2, snd.s2]) o.frequency.setValueAtTime(f2, t);
+    for (const f of snd.lps) f.frequency.setValueAtTime(half, t);
+    snd.boost.gain.setValueAtTime(2 * db(24), t);   // x2 makes up the shift's own loss
+    snd.dOn.gain.setValueAtTime(0, t);
+    snd.sOn.gain.setValueAtTime(1, t);
+  }
+}
+
+// auto level: brings quiet and loud stations to a similar loudness
+function runAgc(dt) {
+  if (!snd) return;
+  snd.sinceAgc += dt;
+  if (snd.sinceAgc < 100) return;
+  snd.sinceAgc = 0;
+  const t = ac.currentTime;
+  if (S.agc !== 'on') {
+    if (snd.level !== 1) { snd.level = 1; snd.agc.gain.setTargetAtTime(1, t, 0.05); }
+    return;
+  }
+  snd.meter.getFloatTimeDomainData(snd.mbuf);
+  let sum = 0;
+  for (let i = 0; i < snd.mbuf.length; i++) sum += snd.mbuf[i] * snd.mbuf[i];
+  const rms = Math.sqrt(sum / snd.mbuf.length) / snd.level;   // level before auto gain
+  if (!(rms > 1e-7)) return;
+  const want = Math.max(0.1, Math.min(30, 0.12 / rms));
+  const rate_ = want < snd.level ? 0.5 : 0.08;                // turn down fast, up slowly
+  snd.level += (want - snd.level) * rate_;
+  snd.agc.gain.setTargetAtTime(snd.level, t, 0.05);
+}
+
+// ---- stream handling ----
+let retryTimer = null, retryDelay = 5000, lastCT = -1, stuckSince = 0;
+function setStatus(txt, cls) { statusEl.textContent = txt; statusEl.className = cls || ''; }
+
+function connect() {
+  clearTimeout(retryTimer);
+  setStatus('Connecting…');
+  audio.src = STREAM_URL;
+  const p = audio.play();
+  if (p) p.catch(() => { /* errors arrive through the error event */ });
+  stuckSince = performance.now();
+}
+
+function scheduleRetry(why) {
+  setStatus(why + ', trying again…', 'bad');
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 60000);
+  stuckSince = Infinity;
+}
+
+audio.addEventListener('playing', () => { if (running) { setStatus('Live', 'live'); retryDelay = 5000; } });
+audio.addEventListener('waiting', () => { if (running) setStatus('Buffering…'); });
+audio.addEventListener('error', () => { if (running) scheduleRetry('Stream not reachable'); });
+audio.addEventListener('ended', () => { if (running) scheduleRetry('Stream ended'); });
+
+setInterval(() => {                               // restart if the sound stops moving
+  if (!running) return;
+  if (audio.currentTime !== lastCT) { lastCT = audio.currentTime; stuckSince = performance.now(); }
+  else if (performance.now() - stuckSince > 15000) scheduleRetry('Stream stalled');
+}, 2000);
+
+function makeContext() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { return new AC({ sampleRate: WANT_RATE }); } catch (e) { return new AC(); }
+}
+
+async function start() {
+  if (!ac) {
+    ac = makeContext();
+    analyser = ac.createAnalyser();
+    analyser.fftSize = DETAILS[S.detail];
+    analyser.smoothingTimeConstant = 0;
+    volNode = ac.createGain();
+    volNode.gain.value = S.volume;
+    volNode.connect(ac.destination);
+    const src = ac.createMediaElementSource(audio);
+    src.connect(analyser);                       // the picture, raw and untouched
+    spec = new Float32Array(analyser.frequencyBinCount);
+    buildSound(src);                             // the sound, follows the tuning
+    if (S.vmax > nyq()) setView((S.vmin + S.vmax) / 2, vspan());
+    S.tune = clampTune(S.tune);
+    buildCols();
+    updateSound();
+    updateDisplay();
+  }
+  try { await ac.resume(); } catch (e) { /* carry on */ }
+  running = true; frozen = false; floorDb = null; acc = 0; colAvg = null;
+  clearWaterfall();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+  connect();
+  btnPlay.textContent = '■ Stop';
+  btnFreeze.disabled = btnSave.disabled = false;
+  btnFreeze.textContent = 'Freeze';
+}
+
+function stop() {
+  running = false;
+  clearTimeout(retryTimer);
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  setStatus('Stopped');
+  btnPlay.textContent = '▶ Listen';
+  btnFreeze.disabled = true;
+}
+
+// ---- buttons and settings ----
+btnPlay.addEventListener('click', () => { running ? stop() : start(); });
+btnFreeze.addEventListener('click', () => {
+  frozen = !frozen;
+  btnFreeze.textContent = frozen ? 'Resume' : 'Freeze';
+  lastFrame = performance.now(); acc = 0;
+});
+
+btnSave.addEventListener('click', () => {
+  const pad = Math.round(26 * dpr);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H + pad;
+  const x = c.getContext('2d');
+  x.drawImage(sp, 0, 0);
+  x.drawImage(wf, 0, SH);
+  x.drawImage(ov, 0, 0);
+  x.fillStyle = '#05070d';
+  x.fillRect(0, H, W, pad);
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const st = stationAt(S.tune);
+  x.font = `${12 * dpr}px system-ui, sans-serif`;
+  x.textBaseline = 'middle';
+  x.fillStyle = '#d6e2f5';
+  x.textAlign = 'left';
+  x.fillText('Geimfarinn VLF lab · ' + stamp, 8 * dpr, H + pad / 2);
+  x.textAlign = 'right';
+  x.fillText('Tuned ' + kHz(S.tune) + ' kHz' + (st ? ' · ' + st.name : ''), W - 8 * dpr, H + pad / 2);
+  c.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'vlf-lab-' + stamp.replace(/\D/g, '').slice(0, 12) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+});
+
+btnFull.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+});
+
+// station list
+const presetEl = $('preset');
+presetEl.add(new Option('Pick a station…', ''));
+STATIONS.forEach((s, i) => presetEl.add(new Option(s.name + ' · ' + kHz(s.f, s.f % 100 ? 3 : 1) + ' kHz', String(i))));
+presetEl.addEventListener('change', () => {
+  const s = STATIONS[+presetEl.value];
+  if (!s) return;
+  S.width = s.w;
+  S.tune = s.f;
+  setView(s.f, s.view);
+  setTune(s.f);
+});
+
+// tuning
+$('up').addEventListener('click', () => setTune(S.tune + S.step));
+$('down').addEventListener('click', () => setTune(S.tune - S.step));
+$('tunein').addEventListener('change', () => {
+  const v = parseFloat($('tunein').value.replace(',', '.'));
+  if (isFinite(v)) setTune(v * 1000); else updateDisplay();
+});
+$('step').value = String(S.step);
+$('step').addEventListener('change', () => { S.step = +$('step').value; saveSettings(); });
+$('width').addEventListener('change', () => { S.width = +$('width').value; setTune(S.tune); });
+
+// view
+$('zin').addEventListener('click', () => setView(S.tune, vspan() / 2));
+$('zout').addEventListener('click', () => setView(S.tune, vspan() * 2));
+$('vnavy').addEventListener('click', () => setView(20500, 11000));
+$('vall').addEventListener('click', () => setView(nyq() / 2, nyq()));
+
+// picture and sound settings
+const detailEl = $('detail'), speedEl = $('speed'), agcEl = $('agc'), conEl = $('contrast'), volEl = $('volume');
+detailEl.value = S.detail; speedEl.value = S.speed; agcEl.value = S.agc; conEl.value = S.contrast; volEl.value = S.volume;
+detailEl.addEventListener('change', () => {
+  S.detail = detailEl.value; saveSettings();
+  if (analyser) { analyser.fftSize = DETAILS[S.detail]; spec = new Float32Array(analyser.frequencyBinCount); floorDb = null; }
+  buildCols();
+});
+speedEl.addEventListener('change', () => { S.speed = speedEl.value; saveSettings(); });
+agcEl.addEventListener('change', () => { S.agc = agcEl.value; saveSettings(); });
+conEl.addEventListener('input', () => { S.contrast = +conEl.value; saveSettings(); });
+volEl.addEventListener('input', () => {
+  S.volume = +volEl.value;
+  if (volNode) volNode.gain.value = S.volume;
+  saveSettings();
+});
+
+new ResizeObserver(resize).observe(wrap);
+resize();
+updateDisplay();
+</script>
+</body>
+</html>

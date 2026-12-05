@@ -1,0 +1,13 @@
+[Unit]
+Description=VLF audio to Icecast
+After=icecast2.service sound.target
+Wants=icecast2.service
+
+[Service]
+User=timbo
+ExecStart=/usr/bin/ffmpeg -nostdin -loglevel warning -f alsa -ac 1 -ar 48000 -i plughw:CARD=U192k,DEV=0 -filter_complex [0:a]pan=mono|c0=c0,asplit=2[m][j];[m]highpass=f=300,highpass=f=300,lowpass=f=10000,bandreject=f=450:width_type=h:w=12,bandreject=f=750:width_type=h:w=12,bandreject=f=1050:width_type=h:w=12,bandreject=f=1150:width_type=h:w=12,bandreject=f=1350:width_type=h:w=12,bandreject=f=1650:width_type=h:w=12,bandreject=f=550:width_type=h:w=12,bandreject=f=650:width_type=h:w=12,bandreject=f=850:width_type=h:w=12,bandreject=f=1250:width_type=h:w=12,bandreject=f=1850:width_type=h:w=12,bandreject=f=1950:width_type=h:w=12,bandreject=f=950:width_type=h:w=12,bandreject=f=1750:width_type=h:w=12,volume=36dB,alimiter=limit=0.9[mo];[j]bandpass=f=16400:width_type=h:w=400,afreqshift=shift=-15400,volume=20dB,alimiter=limit=0.9[jo] -map [mo] -c:a libmp3lame -b:a 192k -content_type audio/mpeg -f mp3 icecast://source:CHANGEME@localhost:8000/vlf.mp3 -map [jo] -c:a libmp3lame -b:a 192k -content_type audio/mpeg -f mp3 icecast://source:CHANGEME@localhost:8000/jxn.mp3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

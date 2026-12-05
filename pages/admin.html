@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>VLF status | Aðaldalshraun Observatory</title>
+<style>
+  :root {
+    --bg: #060810; --panel: #111827; --line: #1e2d40; --text: #cdd6e0;
+    --dim: #6b7c93; --aurora: #3bffc8; --white: #f0f4f8; --bad: #ff5d6c; --warn: #ffc857;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; }
+  a { color: var(--aurora); }
+  main { max-width: 760px; margin: 0 auto; padding: 18px 14px 40px; }
+  h1 { margin: 0 0 4px; font-size: 1.3rem; color: var(--white); letter-spacing: .03em; }
+  .sub { margin: 0 0 16px; color: var(--dim); font-size: .85rem; }
+  .totals { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tile { flex: 1 1 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .tile b { display: block; font-size: 1.6rem; color: var(--white); line-height: 1.2; }
+  .tile span { font-size: .75rem; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--aurora); box-shadow: 0 0 8px var(--aurora); }
+  .card.down .dot { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .name { color: var(--white); font-weight: 600; }
+  .mount { color: var(--dim); font-size: .8rem; font-family: ui-monospace, monospace; }
+  .count { text-align: right; font-size: 1.5rem; color: var(--white); font-weight: 600; }
+  .meta { grid-column: 2 / 4; color: var(--dim); font-size: .8rem; }
+  .card.down .meta { color: var(--bad); }
+  #state { font-size: .85rem; margin: 6px 0 14px; }
+  #state.ok { color: var(--dim); }
+  #state.bad { color: var(--bad); font-weight: 600; }
+  .note { color: var(--dim); font-size: .8rem; line-height: 1.6; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>VLF status</h1>
+  <p class="sub">Aðaldalshraun Observatory &middot; private, not published</p>
+
+  <div class="totals">
+    <div class="tile"><b id="t-listeners">-</b><span>Listening now</span></div>
+    <div class="tile"><b id="t-up">-</b><span>Streams up</span></div>
+    <div class="tile"><b id="t-uptime">-</b><span>Server up</span></div>
+  </div>
+  <div id="state" class="ok">Checking...</div>
+
+  <div id="list"></div>
+
+  <p class="note">
+    Refreshes every 5 seconds. Each stream shows how many people are listening, the busiest it has been since it started, and how long it has been running. A red card means that stream has stopped.
+    For who is connected (addresses and how long), open Icecast's own <a href="/admin/listmounts.xsl">admin pages</a>, which ask for the admin login.
+  </p>
+</main>
+
+<script>
+'use strict';
+
+// the streams we expect to be running, in the order shown
+const EXPECTED = [
+  { mount: '/vlf.mp3',    name: 'Main aurora stream' },
+  { mount: '/raw.flac',   name: 'Full-range lab stream (private)' }
+];
+const POLL_MS = 5000;
+
+const $ = (id) => document.getElementById(id);
+
+function asList(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
+
+function mountOf(src) {
+  try { return new URL(src.listenurl).pathname; } catch (e) { return String(src.listenurl || ''); }
+}
+
+function duration(ms) {
+  if (!isFinite(ms) || ms < 0) return '-';
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d) return d + 'd ' + h + 'h';
+  if (h) return h + 'h ' + m + 'm';
+  return m + 'm ' + (s % 60) + 's';
+}
+
+// turn Icecast's status JSON into one row per stream
+function summarise(status, now) {
+  const stats = (status && status.icestats) || {};
+  const found = {};
+  for (const src of asList(stats.source)) found[mountOf(src)] = src;
+
+  const rows = [];
+  const seen = new Set();
+  const make = (mount, name) => {
+    seen.add(mount);
+    const src = found[mount];
+    if (!src) return { mount, name, up: false, listeners: 0, peak: 0, text: 'Not running' };
+    const started = Date.parse(src.stream_start_iso8601);
+    return {
+      mount, name, up: true,
+      listeners: Number(src.listeners) || 0,
+      peak: Number(src.listener_peak) || 0,
+      text: 'Peak ' + (Number(src.listener_peak) || 0) + ' · running ' + duration(now - started)
+    };
+  };
+  for (const e of EXPECTED) rows.push(make(e.mount, e.name));
+  for (const mount of Object.keys(found)) if (!seen.has(mount)) rows.push(make(mount, 'Other stream'));
+
+  return {
+    rows,
+    listeners: rows.reduce((a, r) => a + r.listeners, 0),
+    up: rows.filter((r) => r.up).length,
+    total: rows.length,
+    serverUp: duration(now - Date.parse(stats.server_start_iso8601))
+  };
+}
+
+function render(sum) {
+  $('t-listeners').textContent = sum.listeners;
+  $('t-up').textContent = sum.up + ' of ' + sum.total;
+  $('t-uptime').textContent = sum.serverUp;
+  const list = $('list');
+  list.textContent = '';
+  for (const r of sum.rows) {
+    const card = document.createElement('div');
+    card.className = 'card' + (r.up ? '' : ' down');
+    const dot = document.createElement('div'); dot.className = 'dot';
+    const mid = document.createElement('div');
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = r.name;
+    const mount = document.createElement('div'); mount.className = 'mount'; mount.textContent = r.mount;
+    mid.append(name, mount);
+    const count = document.createElement('div'); count.className = 'count'; count.textContent = r.up ? r.listeners : '-';
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = r.text;
+    card.append(dot, mid, count, meta);
+    list.append(card);
+  }
+}
+
+async function poll() {
+  const state = $('state');
+  try {
+    const res = await fetch('/status-json.xsl', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const sum = summarise(await res.json(), Date.now());
+    render(sum);
+    state.className = 'ok';
+    state.textContent = 'Updated ' + new Date().toTimeString().slice(0, 8);
+  } catch (e) {
+    state.className = 'bad';
+    state.textContent = 'Cannot reach the stream server (' + e.message + ')';
+  }
+}
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

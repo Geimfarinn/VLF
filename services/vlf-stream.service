@@ -1,0 +1,13 @@
+[Unit]
+Description=VLF audio to Icecast
+After=icecast2.service sound.target
+Wants=icecast2.service
+
+[Service]
+User=timbo
+ExecStart=/usr/local/bin/vlf-stream.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

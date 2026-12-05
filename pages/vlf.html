@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hear the Aurora | Geimfarinn VLF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060810;
+    --deep: #0b0f1a;
+    --panel: #111827;
+    --line: #1e2d40;
+    --text: #cdd6e0;
+    --dim: #6b7c93;
+    --aurora: #3bffc8;
+    --white: #f0f4f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+  }
+  a { color: var(--aurora); }
+  .page { display: flex; flex-direction: column; min-height: 100vh; }
+  .page > main { flex: 1; width: 100%; }
+  header { text-align: center; padding: 22px 16px 18px; }
+  .logo { display: inline-block; margin-bottom: 12px; }
+  .logo img {
+    width: 110px;
+    max-width: 35vw;
+    height: auto;
+    filter: drop-shadow(0 0 20px rgba(59, 255, 200, .3));
+  }
+  h1 {
+    margin: 0;
+    font-family: Orbitron, system-ui, sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.3rem, 4.5vw, 2.2rem);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--white);
+    text-shadow: 0 2px 40px rgba(0, 0, 0, .9);
+  }
+  .sub {
+    margin: 10px 0 0;
+    font-size: .72rem;
+    font-weight: 300;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: rgba(205, 214, 224, .65);
+  }
+  nav {
+    background: rgba(6, 8, 16, .95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 0 16px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  nav a {
+    color: var(--dim);
+    text-decoration: none;
+    font-size: .74rem;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 14px 13px;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+    white-space: nowrap;
+  }
+  nav a:hover { color: var(--aurora); border-bottom-color: var(--aurora); }
+  @media (max-width: 600px) { nav a { padding: 12px 9px; font-size: .68rem; } header { padding: 16px 12px 14px; } }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
+  button {
+    font: 600 1rem Inter, system-ui, sans-serif;
+    color: var(--bg);
+    background: var(--aurora);
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    cursor: pointer;
+  }
+  button.ghost { color: var(--text); background: transparent; border: 1px solid var(--line); padding: 9px 14px; }
+  button:disabled { opacity: .4; cursor: default; }
+  #status { color: var(--dim); }
+  #status.live { color: var(--aurora); }
+  #status.live::before { content: "\25CF  "; }
+  #status.bad { color: #ff8a7a; }
+  #wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(360px, 62vh, 680px);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000004;
+  }
+  #wrap:fullscreen { height: 100%; border: 0; border-radius: 0; }
+  #wrap canvas { position: absolute; left: 0; width: 100%; }
+  #sp { top: 0; }
+  #ov { top: 0; height: 100%; cursor: crosshair; touch-action: pan-y; }
+  #readout {
+    position: absolute; top: 8px; right: 8px;
+    padding: 4px 8px; border-radius: 6px;
+    background: rgba(5, 7, 13, .78);
+    font-size: .85rem;
+    pointer-events: none;
+  }
+  .opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px 16px;
+    margin: 12px 0 4px;
+  }
+  .opts label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--dim); }
+  select, input[type=range] { width: 100%; accent-color: var(--aurora); }
+  select {
+    padding: 6px;
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .about { max-width: 70ch; margin-top: 18px; line-height: 1.7; font-size: 1.05rem; color: var(--dim); }
+  footer { background: var(--deep); border-top: 1px solid var(--line); padding: 24px 20px; text-align: center; }
+  .footer-links { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-bottom: 10px; }
+  .footer-links a { color: var(--dim); text-decoration: none; font-size: .78rem; transition: color .2s; }
+  .footer-links a:hover { color: var(--aurora); }
+  footer p { margin: 0; font-size: .7rem; color: var(--dim); }
+  @media (max-width: 480px) {
+    .bar { gap: 8px; }
+    button { font-size: .9rem; padding: 8px 12px; }
+    button.ghost { padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <a class="logo" href="/"><img src="/channel1-small.webp" onerror="this.onerror=null;this.src='/channel1.png'" width="420" height="331" alt="Geimfarinn – live aurora cameras in Iceland"></a>
+  <h1>Hear the Aurora</h1>
+  <p class="sub">Live natural radio from the Aðaldalshraun Observatory, North Iceland</p>
+</header>
+
+<nav>
+  <a href="/about.php">ℹ️ About</a>
+  <a href="/weather.php">🌦️ Weather</a>
+  <a href="/archive.php">📂 Archive</a>
+  <a href="/news.php">📰 News</a>
+  <a href="/images.php">🖼️ Gallery</a>
+  <a href="/works.php">🔧 Works</a>
+  <a href="/ais.html">🚢 AIS</a>
+  <a href="https://www.instagram.com/geimfarinn" target="_blank" rel="noopener">📸 Instagram</a>
+</nav>
+
+<main>
+  <div class="bar">
+    <button id="play">&#9654; Listen</button>
+    <button id="freeze" class="ghost" disabled>Freeze</button>
+    <button id="save" class="ghost" disabled>Save picture</button>
+    <button id="full" class="ghost">Full screen</button>
+    <span id="status">Stopped</span>
+  </div>
+
+  <div id="wrap">
+    <canvas id="sp"></canvas>
+    <canvas id="wf"></canvas>
+    <canvas id="ov"></canvas>
+    <div id="readout" hidden></div>
+  </div>
+
+  <div class="opts">
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+    <label>Contrast <input id="contrast" type="range" min="20" max="70" step="1"></label>
+    <label>Pitch range
+      <select id="range">
+        <option value="5000">0 to 5 kHz</option>
+        <option value="10000">0 to 10 kHz</option>
+        <option value="20000">0 to 20 kHz</option>
+      </select>
+    </label>
+    <label>Tone
+      <select id="tone">
+        <option value="normal">Normal</option>
+        <option value="soft">Soft</option>
+        <option value="softer">Softer</option>
+      </select>
+    </label>
+    <label>Scroll speed
+      <select id="speed">
+        <option value="slow">Slow</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+      </select>
+    </label>
+  </div>
+
+  <noscript><p><audio controls preload="none" src="https://vlf.YOUR-TAILNET.ts.net/vlf.mp3"></audio></p></noscript>
+
+  <div class="about">
+    <p>This is live sound from a very large antenna out in the lava field at the Aðaldalshraun Observatory in North Iceland.</p>
+    <p>It picks up very low frequency radio waves, 0.1-20khz. Much lower than the broadcast bands many of you may be familiar with.</p>
+    <p>Most of the crackle is lightning, often thousands of kilometres away. Now and then a crackle is stretched into a falling whistle, because it has travelled out into space along the Earth's magnetic field and comes back down.</p>
+    <p>When the aurora is active you may hear a chorus, a rising chirping like birds at dawn, and a soft hiss.</p>
+    <p>Press Listen to start.</p>
+    <p>The picture scrolls downwards, with low pitches on the left and high pitches on the right. The line along the top shows how strong each pitch is right now.</p>
+    <p>Lightning shows as thin lines straight across the picture, whistlers as curves sweeping down to the left, and steady hum as upright lines.</p>
+    <p>Tap the picture to read the pitch and time, or Freeze it to keep a catch and save it as a picture.</p>
+    <p>The more observant among you may notice upright bands. These are transmission signals used to communicate with submarines. The VLF band is busier than you would expect. If you want to listen to them for yourself, have a go in the <a href="/rawlab.html">VLF lab</a>.</p>
+    <p>Below are samples of other stations I've recorded on VLF with this equipment</p>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-links">
+    <a href="/about.php">About</a>
+    <a href="/works.php">Works</a>
+    <a href="https://www.instagram.com/geimfarinn" target="_blank" rel="noopener">Instagram</a>
+    <a href="https://www.youtube.com/@geimfarinn" target="_blank" rel="noopener">YouTube</a>
+    <a href="mailto:geimfarinn@netnurds.com">Contact</a>
+  </div>
+  <p>Aðaldalshraun Observatory &middot; Near Husavik &amp; Akureyri, Iceland</p>
+</footer>
+</div>
+
+<audio id="audio" crossorigin="anonymous" preload="none"></audio>
+
+<script>
+'use strict';
+
+const STREAM_URL = '/vlf.mp3';
+const FFT_SIZE = 4096;                                // about 12 Hz per step at 48 kHz
+const SPEEDS = { slow: 8, normal: 20, fast: 45 };     // waterfall rows per second
+const SPEC_SHARE = 0.28;                              // part of the picture used by the line at the top
+
+const $ = (id) => document.getElementById(id);
+const audio = $('audio'), wrap = $('wrap'), sp = $('sp'), wf = $('wf'), ov = $('ov');
+const readout = $('readout'), statusEl = $('status');
+const btnPlay = $('play'), btnFreeze = $('freeze'), btnSave = $('save'), btnFull = $('full');
+const sctx = sp.getContext('2d', { alpha: false });
+const wctx = wf.getContext('2d', { alpha: false });
+const octx = ov.getContext('2d');
+
+// ---- settings, remembered per browser ----
+const S = { fmax: 10000, speed: 'normal', contrast: 45, volume: 0.8, tone: 'normal' };
+try { Object.assign(S, JSON.parse(localStorage.getItem('vlf-settings') || '{}')); } catch (e) { /* no storage */ }
+if (![5000, 10000, 20000].includes(+S.fmax)) S.fmax = 10000;
+if (!SPEEDS[S.speed]) S.speed = 'normal';
+if (!['normal', 'soft', 'softer'].includes(S.tone)) S.tone = 'normal';
+S.fmax = +S.fmax;
+S.contrast = Math.min(70, Math.max(20, +S.contrast || 45));
+S.volume = Math.min(1, Math.max(0, isFinite(+S.volume) ? +S.volume : 0.8));
+function saveSettings() { try { localStorage.setItem('vlf-settings', JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+// ---- colour map (inferno) ----
+const STOPS = ['000004', '160b39', '420a68', '6a176e', '932667', 'bc3754',
+               'dd513a', 'f37819', 'fca50a', 'f6d746', 'fcffa4'];
+const LUT = new Uint8ClampedArray(256 * 3);
+for (let i = 0; i < 256; i++) {
+  const p = i / 255 * 10, k = Math.min(9, Math.floor(p)), f = p - k;
+  for (let c = 0; c < 3; c++) {
+    const a = parseInt(STOPS[k].substr(c * 2, 2), 16), b = parseInt(STOPS[k + 1].substr(c * 2, 2), 16);
+    LUT[i * 3 + c] = Math.round(a + (b - a) * f);
+  }
+}
+
+// ---- state ----
+let ac = null, analyser = null, gainNode = null, spec = null, toneNodes = null;
+let running = false, frozen = false;
+let W = 0, H = 0, SH = 0, WH = 0, dpr = 1, rowPx = 1;
+let colLo = null, colHi = null, colVals = null, colAvg = null, sortBuf = null, rowBuf = null;
+let floorDb = null, lastFrame = 0, acc = 0, lastMin = null;
+let times = null;                          // time of each waterfall pixel row, newest at the top
+let pointer = null;                        // crosshair position, canvas pixels
+
+function rate() { return ac ? ac.sampleRate : 48000; }
+function xOf(f) { return f / S.fmax * W; }
+function fOf(x) { return x / W * S.fmax; }
+
+// ---- drawing helpers ----
+function label(ctx, txt, x, y, align) {
+  ctx.textAlign = align || 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3 * dpr;
+  ctx.strokeStyle = 'rgba(0,0,0,.8)';
+  ctx.strokeText(txt, x, y);
+  ctx.fillStyle = 'rgba(230,240,255,.92)';
+  ctx.fillText(txt, x, y);
+}
+
+function clearWaterfall(msg) {
+  wctx.fillStyle = '#000004';
+  wctx.fillRect(0, 0, W, WH);
+  if (msg) {
+    wctx.font = `${14 * dpr}px Inter, system-ui, sans-serif`;
+    wctx.textAlign = 'center'; wctx.textBaseline = 'middle';
+    wctx.fillStyle = '#7f8fae';
+    wctx.fillText(msg, W / 2, WH / 2);
+  }
+  if (times) times.fill(NaN);
+  lastMin = null;
+}
+
+function drawOverlay(withCrosshair = true) {
+  if (!W) return;
+  octx.clearRect(0, 0, W, H);
+  const step = S.fmax / 10;
+  octx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
+  octx.textBaseline = 'bottom';
+  for (let i = 1; i < 10; i++) {
+    const f = i * step, x = Math.round(xOf(f)) + 0.5;
+    octx.strokeStyle = 'rgba(255,255,255,.09)';
+    octx.lineWidth = 1;
+    octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, H); octx.stroke();
+    label(octx, String(f / 1000), x, SH - 3 * dpr);
+  }
+  label(octx, 'kHz', W - 4 * dpr, SH - 3 * dpr, 'right');
+  octx.fillStyle = 'rgba(255,255,255,.18)';
+  octx.fillRect(0, SH, W, Math.max(1, dpr));
+  if (withCrosshair && pointer) {
+    octx.save();
+    octx.setLineDash([4 * dpr, 4 * dpr]);
+    octx.strokeStyle = 'rgba(255,255,255,.55)';
+    octx.lineWidth = 1;
+    octx.beginPath();
+    octx.moveTo(pointer.x, 0); octx.lineTo(pointer.x, H);
+    if (pointer.y > SH) { octx.moveTo(0, pointer.y); octx.lineTo(W, pointer.y); }
+    octx.stroke();
+    octx.restore();
+  }
+}
+
+function buildCols() {
+  if (!W) return;
+  colLo = new Int32Array(W); colHi = new Int32Array(W);
+  const binHz = rate() / FFT_SIZE, top = FFT_SIZE / 2 - 1;
+  for (let x = 0; x < W; x++) {
+    let lo = Math.floor(fOf(x) / binHz), hi = Math.floor(fOf(x + 1) / binHz);
+    if (hi <= lo) lo = hi = Math.round(fOf(x + 0.5) / binHz);
+    colLo[x] = Math.max(1, Math.min(top, lo));
+    colHi[x] = Math.max(colLo[x], Math.min(top, hi));
+  }
+  colAvg = null;
+}
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  rowPx = Math.max(1, Math.round(dpr));
+  const r = wrap.getBoundingClientRect();
+  const nW = Math.max(100, Math.round(r.width * dpr)), nH = Math.max(160, Math.round(r.height * dpr));
+  if (nW === W && nH === H) return;
+  let old = null;
+  if (W && WH && running) { old = document.createElement('canvas'); old.width = W; old.height = WH; old.getContext('2d').drawImage(wf, 0, 0); }
+  W = nW; H = nH; SH = Math.round(H * SPEC_SHARE); WH = H - SH;
+  sp.width = W; sp.height = SH; sp.style.height = (SH / dpr) + 'px';
+  wf.width = W; wf.height = WH; wf.style.top = (SH / dpr) + 'px'; wf.style.height = (WH / dpr) + 'px';
+  ov.width = W; ov.height = H;
+  colVals = new Float32Array(W); sortBuf = new Float32Array(W);
+  rowBuf = wctx.createImageData(W, 1);
+  times = new Float64Array(WH).fill(NaN);
+  if (old) { clearWaterfall(); wctx.drawImage(old, 0, 0, old.width, old.height, 0, 0, W, old.height * W / old.width); }
+  else clearWaterfall(running ? '' : 'Press Listen to start the waterfall');
+  pointer = null; readout.hidden = true;
+  buildCols();
+  drawSpectrum(null);
+  drawOverlay();
+}
+
+function dbRange() {
+  return { lo: (floorDb === null ? -100 : floorDb) - 6, span: 90 - S.contrast };
+}
+
+function drawSpectrum(vals) {
+  sctx.fillStyle = '#04060c';
+  sctx.fillRect(0, 0, W, SH);
+  if (!vals) return;
+  const { lo, span } = dbRange(), full = span + 25, top = 12 * dpr, h = SH - top - 16 * dpr;
+  const yOf = (v) => { let t = (v - lo) / full; t = t < 0 || !(t === t) ? 0 : t > 1 ? 1 : t; return top + h * (1 - t); };
+  sctx.beginPath();
+  sctx.moveTo(0, SH);
+  for (let x = 0; x < W; x++) sctx.lineTo(x, yOf(vals[x]));
+  sctx.lineTo(W, SH);
+  sctx.closePath();
+  sctx.fillStyle = 'rgba(59,255,200,.18)';
+  sctx.fill();
+  sctx.beginPath();
+  for (let x = 0; x < W; x++) { const y = yOf(vals[x]); if (x) sctx.lineTo(x, y); else sctx.moveTo(x, y); }
+  sctx.strokeStyle = '#3bffc8';
+  sctx.lineWidth = Math.max(1, dpr);
+  sctx.stroke();
+}
+
+function readSpectrum() {
+  analyser.getFloatFrequencyData(spec);
+  let heard = false;
+  for (let x = 0; x < W; x++) {
+    let m = -Infinity;
+    for (let b = colLo[x]; b <= colHi[x]; b++) if (spec[b] > m) m = spec[b];
+    colVals[x] = m;
+    if (m > -1e30) heard = true;
+  }
+  if (!heard) return false;
+  sortBuf.set(colVals); sortBuf.sort();
+  const mid = sortBuf[W >> 1];
+  if (isFinite(mid)) {
+    if (floorDb === null || Math.abs(mid - floorDb) > 25) floorDb = mid;
+    else floorDb += (mid - floorDb) * 0.02;
+  }
+  if (!colAvg) colAvg = Float32Array.from(colVals);
+  else for (let x = 0; x < W; x++) colAvg[x] = isFinite(colVals[x]) ? colAvg[x] * 0.6 + colVals[x] * 0.4 : colAvg[x];
+  return true;
+}
+
+function addRows(n) {
+  const px = Math.min(WH, n * rowPx);
+  wctx.drawImage(wf, 0, 0, W, WH - px, 0, px, W, WH - px);     // push everything down
+  times.copyWithin(px, 0, WH - px);
+  const now = Date.now();
+  times.fill(now, 0, px);
+  const { lo, span } = dbRange(), d = rowBuf.data;
+  for (let x = 0, o = 0; x < W; x++, o += 4) {
+    let v = (colVals[x] - lo) / span;
+    v = v < 0 || !(v === v) ? 0 : v > 1 ? 1 : v;
+    const k = (v * 255 | 0) * 3;
+    d[o] = LUT[k]; d[o + 1] = LUT[k + 1]; d[o + 2] = LUT[k + 2]; d[o + 3] = 255;
+  }
+  for (let r = 0; r < px; r++) wctx.putImageData(rowBuf, 0, r);
+  const min = Math.floor(now / 60000);
+  if (lastMin !== null && min !== lastMin) {                    // minute mark on the left
+    wctx.fillStyle = 'rgba(220,230,255,.85)';
+    wctx.fillRect(0, 0, 10 * dpr, Math.max(1, dpr));
+    wctx.font = `${10 * dpr}px Inter, system-ui, sans-serif`;
+    wctx.textBaseline = 'top';
+    label(wctx, new Date(now).toISOString().substr(11, 5), 13 * dpr, 2 * dpr, 'left');
+  }
+  lastMin = min;
+  if (pointer) updateReadout();
+}
+
+function addGap() {                              // marks a pause or hidden tab
+  const px = 2 * rowPx;
+  wctx.drawImage(wf, 0, 0, W, WH - px, 0, px, W, WH - px);
+  times.copyWithin(px, 0, WH - px);
+  times.fill(NaN, 0, px);
+  wctx.fillStyle = '#2a3550';
+  wctx.fillRect(0, 0, W, px);
+}
+
+function frame(t) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = t - lastFrame;
+  lastFrame = t;
+  if (frozen) return;
+  if (!readSpectrum()) return;
+  drawSpectrum(colAvg);
+  if (dt > 1000) { addGap(); acc = 0; return; }   // tab was hidden or phone slept
+  acc += dt / 1000 * SPEEDS[S.speed];
+  const n = Math.floor(acc);
+  if (n < 1) return;
+  acc -= n;
+  addRows(n);
+}
+
+// ---- crosshair and readout ----
+function updateReadout() {
+  if (!pointer) { readout.hidden = true; return; }
+  const f = Math.max(0, fOf(pointer.x));
+  let txt = f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz';
+  if (pointer.y > SH) {
+    const t = times[Math.max(0, Math.min(WH - 1, Math.floor(pointer.y - SH)))];
+    if (isFinite(t)) txt += ' · ' + new Date(t).toISOString().substr(11, 8) + ' UTC';
+  }
+  readout.textContent = txt;
+  readout.hidden = false;
+}
+
+function setPointer(e) {
+  const r = ov.getBoundingClientRect();
+  pointer = { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  drawOverlay();
+  updateReadout();
+}
+ov.addEventListener('pointerdown', (e) => {
+  if (pointer && e.pointerType !== 'mouse') {    // touch: tap again to clear the crosshair
+    pointer = null; drawOverlay(); updateReadout();
+    return;
+  }
+  setPointer(e);
+});
+ov.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) setPointer(e); });
+ov.addEventListener('pointerleave', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  pointer = null; drawOverlay(); updateReadout();
+});
+
+// ---- stream handling ----
+let retryTimer = null, retryDelay = 5000, lastCT = -1, stuckSince = 0;
+
+function setStatus(txt, cls) { statusEl.textContent = txt; statusEl.className = cls || ''; }
+
+function connect() {
+  clearTimeout(retryTimer);
+  setStatus('Connecting…');
+  audio.src = STREAM_URL;
+  const p = audio.play();
+  if (p) p.catch(() => { /* errors arrive through the error event */ });
+  stuckSince = performance.now();
+}
+
+function scheduleRetry(why) {
+  setStatus(why + ', trying again…', 'bad');
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 60000);
+  stuckSince = Infinity;
+}
+
+audio.addEventListener('playing', () => { if (running) { setStatus('Live', 'live'); retryDelay = 5000; } });
+audio.addEventListener('waiting', () => { if (running) setStatus('Buffering…'); });
+audio.addEventListener('error', () => { if (running) scheduleRetry('Stream not reachable'); });
+audio.addEventListener('ended', () => { if (running) scheduleRetry('Stream ended'); });
+
+setInterval(() => {                               // restart if the sound stops moving
+  if (!running) return;
+  if (audio.currentTime !== lastCT) { lastCT = audio.currentTime; stuckSince = performance.now(); }
+  else if (performance.now() - stuckSince > 15000) scheduleRetry('Stream stalled');
+}, 2000);
+
+// Soft only takes things away: it cuts the treble, trims the very top and rounds off the
+// sharp peaks of the strikes. Nothing is boosted, so the background is never lifted.
+// Only this browser is affected.
+const TONES = {
+  normal: { treble: 0,   top: 20000, knee: 0 },
+  soft:   { treble: -8,  top: 7000,  knee: 0.3 },
+  softer: { treble: -14, top: 4000,  knee: 0.15 }
+};
+const toneMakeup = 1;
+function peakCurve(knee) {                    // straight line below the knee, rounded above it
+  const n = 2049, c = new Float32Array(n), top = Math.min(1, knee * 1.5);
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1) * 2 - 1, a = Math.abs(x);
+    c[i] = !knee || a <= knee ? x : Math.sign(x) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee)));
+  }
+  return c;
+}
+function applyTone() {
+  if (!toneNodes) return;
+  const t = TONES[S.tone] || TONES.normal, now = ac.currentTime;
+  toneNodes.treble.gain.setValueAtTime(t.treble, now);
+  toneNodes.top.frequency.setValueAtTime(t.top, now);
+  toneNodes.tamer.curve = t.knee ? peakCurve(t.knee) : null;
+  gainNode.gain.setValueAtTime(S.volume, now);
+}
+
+async function start() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = ac.createAnalyser();
+    analyser.fftSize = FFT_SIZE;
+    analyser.smoothingTimeConstant = 0;
+    gainNode = ac.createGain();
+    gainNode.gain.value = S.volume * toneMakeup;
+    const src = ac.createMediaElementSource(audio);
+    src.connect(analyser);                       // the picture
+    // the sound: tone controls (treble cut, top cut, click rounding), then volume
+    const treble = new BiquadFilterNode(ac, { type: 'highshelf', frequency: 2500, gain: 0 });
+    const top = new BiquadFilterNode(ac, { type: 'lowpass', frequency: 20000, Q: 0.7 });
+    const tamer = new WaveShaperNode(ac, { oversample: '2x' });
+    src.connect(treble).connect(top).connect(tamer).connect(gainNode).connect(ac.destination);
+    toneNodes = { treble, top, tamer };
+    applyTone();
+    spec = new Float32Array(analyser.frequencyBinCount);
+    buildCols();
+  }
+  try { await ac.resume(); } catch (e) { /* carry on */ }
+  running = true; frozen = false; floorDb = null; acc = 0; colAvg = null;
+  clearWaterfall();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+  connect();
+  btnPlay.textContent = '■ Stop';
+  btnFreeze.disabled = btnSave.disabled = false;
+  btnFreeze.textContent = 'Freeze';
+}
+
+function stop() {
+  running = false;
+  clearTimeout(retryTimer);
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  setStatus('Stopped');
+  btnPlay.textContent = '▶ Listen';
+  btnFreeze.disabled = true;
+}
+
+// ---- buttons and settings ----
+btnPlay.addEventListener('click', () => { running ? stop() : start(); });
+
+btnFreeze.addEventListener('click', () => {
+  frozen = !frozen;
+  btnFreeze.textContent = frozen ? 'Resume' : 'Freeze';
+  if (!frozen) { addGap(); lastFrame = performance.now(); acc = 0; }
+});
+
+btnSave.addEventListener('click', () => {
+  const pad = Math.round(26 * dpr);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H + pad;
+  const x = c.getContext('2d');
+  x.drawImage(sp, 0, 0);
+  x.drawImage(wf, 0, SH);
+  drawOverlay(false); x.drawImage(ov, 0, 0); drawOverlay(true);
+  x.fillStyle = '#05070d';
+  x.fillRect(0, H, W, pad);
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  x.font = `${12 * dpr}px Inter, system-ui, sans-serif`;
+  x.textBaseline = 'middle';
+  x.fillStyle = '#d6e2f5';
+  x.textAlign = 'left';
+  x.fillText('Geimfarinn VLF · North Iceland · ' + stamp, 8 * dpr, H + pad / 2);
+  x.textAlign = 'right';
+  x.fillText('netnurds.com', W - 8 * dpr, H + pad / 2);
+  c.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'geimfarinn-vlf-' + stamp.replace(/\D/g, '').slice(0, 12) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+});
+
+btnFull.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+});
+
+const volEl = $('volume'), conEl = $('contrast'), rangeEl = $('range'), speedEl = $('speed');
+volEl.value = S.volume; conEl.value = S.contrast; rangeEl.value = String(S.fmax); speedEl.value = S.speed;
+
+volEl.addEventListener('input', () => {
+  S.volume = +volEl.value;
+  if (gainNode) gainNode.gain.value = S.volume * toneMakeup;
+  saveSettings();
+});
+conEl.addEventListener('input', () => { S.contrast = +conEl.value; saveSettings(); });
+speedEl.addEventListener('change', () => { S.speed = speedEl.value; saveSettings(); });
+const toneEl = $('tone');
+toneEl.value = S.tone;
+toneEl.addEventListener('change', () => { S.tone = toneEl.value; saveSettings(); applyTone(); });
+rangeEl.addEventListener('change', () => {
+  S.fmax = +rangeEl.value;
+  saveSettings();
+  buildCols();
+  clearWaterfall(running ? '' : 'Press Listen to start the waterfall');
+  drawSpectrum(null);
+  pointer = null; readout.hidden = true;
+  drawOverlay();
+});
+
+new ResizeObserver(resize).observe(wrap);
+resize();
+</script>
+</body>
+</html>

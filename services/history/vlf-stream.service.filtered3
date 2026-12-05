@@ -1,0 +1,13 @@
+[Unit]
+Description=VLF audio to Icecast
+After=icecast2.service sound.target
+Wants=icecast2.service
+
+[Service]
+User=timbo
+ExecStart=/usr/bin/ffmpeg -nostdin -loglevel warning -f alsa -ac 1 -ar 48000 -i plughw:CARD=U192k,DEV=0 -af pan=mono|c0=c0,highpass=f=300,highpass=f=300,lowpass=f=10000,bandreject=f=150:width_type=h:w=12,bandreject=f=200:width_type=h:w=12,bandreject=f=250:width_type=h:w=12,bandreject=f=300:width_type=h:w=12,bandreject=f=350:width_type=h:w=12,bandreject=f=400:width_type=h:w=12,bandreject=f=450:width_type=h:w=12,bandreject=f=500:width_type=h:w=12,bandreject=f=550:width_type=h:w=12,bandreject=f=600:width_type=h:w=12,bandreject=f=650:width_type=h:w=12,bandreject=f=700:width_type=h:w=12,bandreject=f=750:width_type=h:w=12,bandreject=f=800:width_type=h:w=12,bandreject=f=850:width_type=h:w=12,bandreject=f=900:width_type=h:w=12,bandreject=f=950:width_type=h:w=12,bandreject=f=1000:width_type=h:w=12,bandreject=f=1050:width_type=h:w=12,bandreject=f=1100:width_type=h:w=12,bandreject=f=1150:width_type=h:w=12,bandreject=f=1200:width_type=h:w=12,bandreject=f=1250:width_type=h:w=12,bandreject=f=1300:width_type=h:w=12,bandreject=f=1350:width_type=h:w=12,bandreject=f=1400:width_type=h:w=12,bandreject=f=1450:width_type=h:w=12,bandreject=f=1500:width_type=h:w=12,bandreject=f=1550:width_type=h:w=12,bandreject=f=1600:width_type=h:w=12,bandreject=f=1650:width_type=h:w=12,bandreject=f=1700:width_type=h:w=12,bandreject=f=1750:width_type=h:w=12,bandreject=f=1800:width_type=h:w=12,bandreject=f=1850:width_type=h:w=12,bandreject=f=1900:width_type=h:w=12,bandreject=f=1950:width_type=h:w=12,bandreject=f=2000:width_type=h:w=12,bandreject=f=2050:width_type=h:w=12,bandreject=f=2100:width_type=h:w=12,bandreject=f=2150:width_type=h:w=12,bandreject=f=2200:width_type=h:w=12,bandreject=f=2250:width_type=h:w=12,bandreject=f=2300:width_type=h:w=12,bandreject=f=2350:width_type=h:w=12,bandreject=f=2400:width_type=h:w=12,bandreject=f=2450:width_type=h:w=12,bandreject=f=2500:width_type=h:w=12,bandreject=f=2550:width_type=h:w=12,bandreject=f=2600:width_type=h:w=12,bandreject=f=2650:width_type=h:w=12,bandreject=f=2700:width_type=h:w=12,bandreject=f=2750:width_type=h:w=12,bandreject=f=2800:width_type=h:w=12,bandreject=f=2850:width_type=h:w=12,bandreject=f=2900:width_type=h:w=12,bandreject=f=2950:width_type=h:w=12,bandreject=f=3000:width_type=h:w=12,bandreject=f=3050:width_type=h:w=12,bandreject=f=3100:width_type=h:w=12,bandreject=f=3150:width_type=h:w=12,bandreject=f=3200:width_type=h:w=12,volume=36dB,alimiter=limit=0.9 -c:a libmp3lame -b:a 192k -content_type audio/mpeg -f mp3 icecast://source:CHANGEME@localhost:8000/vlf.mp3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

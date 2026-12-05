@@ -1,0 +1,12 @@
+[Unit]
+Description=VLF raw stream, gain only
+After=network-online.target icecast2.service
+
+[Service]
+User=timbo
+ExecStart=/usr/bin/ffmpeg -hide_banner -loglevel warning -i http://localhost:8000/raw.flac -af volume=36dB -ar 48000 -ac 1 -c:a libmp3lame -b:a 192k -content_type audio/mpeg -f mp3 icecast://source:CHANGEME@localhost:8000/rawloud.mp3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
